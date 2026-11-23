@@ -152,13 +152,15 @@ fi
 echo "==> building the shared packages"
 ( cd "$REPO_ROOT" && pnpm turbo run build --filter='./packages/*' >/dev/null )
 
-if [ ! -d "$MOBILE_DIR/android" ]; then
-  echo "==> android/ is not present; generating it with expo prebuild"
-  ( cd "$MOBILE_DIR" && npx expo prebuild --platform android --no-install )
-  # prebuild rewrites the android/ios package.json scripts for the bare
-  # workflow. android/ is not committed, so keep the managed-workflow scripts.
-  git -C "$MOBILE_DIR" checkout -- package.json 2>/dev/null || true
-fi
+# Always regenerate android/ from app.json. It used to run only when android/
+# was missing, so a kept android/ carried the version and native config of the
+# FIRST build: 0.3.48 came out labelled 0.3.47 / versionCode 62 (23 Nov 2026).
+# prebuild without --clean updates the existing project in place.
+echo "==> syncing android/ with app.json (expo prebuild)"
+( cd "$MOBILE_DIR" && npx expo prebuild --platform android --no-install )
+# prebuild rewrites the android/ios package.json scripts for the bare
+# workflow. android/ is not committed, so keep the managed-workflow scripts.
+git -C "$MOBILE_DIR" checkout -- package.json 2>/dev/null || true
 
 printf 'sdk.dir=C\\:/Android/sdk\n' > "$MOBILE_DIR/android/local.properties"
 
