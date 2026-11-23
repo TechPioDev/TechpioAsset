@@ -1,4 +1,8 @@
-import type { BulkActionResult } from '@techpioasset/contracts';
+/** Per-asset outcome of a bulk call, as the API returns it. */
+export interface BulkActionResult {
+  succeeded: string[];
+  failed: { id: string; reason: string }[];
+}
 
 /**
  * v3.24 - returning the selection from the Assets list.

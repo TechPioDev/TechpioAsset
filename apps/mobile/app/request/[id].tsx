@@ -11,6 +11,9 @@ import { useSession } from '../../src/providers/session';
 import { useTheme, type Scheme } from '../../src/theme';
 import { personName, formatMoney } from '../../src/lib/format';
 import { Button, Card, DetailSkeleton, Field, Screen, SectionTitle, StatusPill } from '../../src/components/ui';
+import * as Print from 'expo-print';
+import { problemMessage } from '../../src/lib/asset-admin';
+import { requestPrintHtml, type PrintableRequest } from '../../src/lib/request-print';
 import { PERMISSIONS } from '@techpioasset/domain';
 import { ProcurementAssessment } from '../../src/components/requests/procurement-assessment';
 import { toast } from '../../src/components/toast';
@@ -99,6 +102,7 @@ export function RequestDetailView({
   const palette = scheme === 'dark' ? TONE_PALETTE_DARK : TONE_PALETTE_LIGHT;
 
   const [request, setRequest] = useState<RequestDetail | null>(null);
+  const [printing, setPrinting] = useState(false);
   const [comment, setComment] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -462,6 +466,30 @@ export function RequestDetailView({
         isOwnRequest={request.requester?.id === user?.id || request.beneficiary?.id === user?.id}
         onPosted={load}
       />
+
+      {/* v3.27 - the web's Print page. The system dialog prints it, or saves a
+          PDF to share on WhatsApp or by email. */}
+      <View style={{ marginTop: spacing.lg }}>
+        <Button
+          label="Print or save as PDF"
+          variant="secondary"
+          icon="print-outline"
+          loading={printing}
+          onPress={() => {
+            setPrinting(true);
+            api
+              .request<PrintableRequest>(`/requests/${request.id}`)
+              .then((full) => Print.printAsync({ html: requestPrintHtml(full) }))
+              .catch((caught) => {
+                // Closing the dialog without printing is not an error worth a toast.
+                if (!/cancel/i.test(String((caught as Error)?.message ?? ''))) {
+                  toast.error(problemMessage(caught, 'Could not prepare the page to print.'));
+                }
+              })
+              .finally(() => setPrinting(false));
+          }}
+        />
+      </View>
     </Screen>
   );
 }

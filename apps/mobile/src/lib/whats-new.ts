@@ -17,6 +17,36 @@ export interface ReleaseNotes {
 
 export const WHATS_NEW: readonly ReleaseNotes[] = [
   {
+    version: '0.3.48',
+    items: [
+      {
+        icon: 'cart-outline',
+        title: 'Purchase requests',
+        body: 'Raise one, approve or reject it, and turn an approved one into a purchase order - from Menu, Buying & stock.',
+      },
+      {
+        icon: 'checkbox-outline',
+        title: 'Act on several assets at once',
+        body: 'Press and hold an asset, or tap Select, then record a return, change the status or delete them together.',
+      },
+      {
+        icon: 'git-compare-outline',
+        title: 'Compare offers',
+        body: 'Tick two or more offers in one category on the Catalogue and press Compare to see every requirement against every offer.',
+      },
+      {
+        icon: 'laptop-outline',
+        title: 'Laptop agents and budgets',
+        body: 'See which laptops are online and ask one for fresh details, and how much of each budget is already committed.',
+      },
+      {
+        icon: 'print-outline',
+        title: 'Print a request, register a licence',
+        body: 'A request prints or saves as a PDF to share, and the Licences list has a + button to register a new one.',
+      },
+    ],
+  },
+  {
     version: '0.3.47',
     items: [
       {

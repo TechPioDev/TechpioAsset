@@ -179,6 +179,13 @@ export const MENU_GROUPS: readonly MenuGroup[] = [
         anyOf: [P.MAINTENANCE_READ],
       },
       {
+        icon: 'laptop-outline',
+        label: 'Laptop agents',
+        description: 'Online, offline, refresh, coverage',
+        href: '/laptop-agents',
+        anyOf: [P.DISCOVERY_READ],
+      },
+      {
         icon: 'build-outline',
         label: 'My work orders',
         description: 'Jobs assigned to you',
@@ -207,6 +214,20 @@ export const MENU_GROUPS: readonly MenuGroup[] = [
         description: 'Book in delivered goods',
         href: '/purchase-orders',
         anyOf: [P.PROCUREMENT_RECEIVE],
+      },
+      {
+        icon: 'cart-outline',
+        label: 'Purchase requests',
+        description: 'Raise, approve, turn into orders',
+        href: '/purchase-requests',
+        anyOf: [P.PROCUREMENT_PR_READ],
+      },
+      {
+        icon: 'wallet-outline',
+        label: 'Budgets',
+        description: 'Committed against each cost centre',
+        href: '/budgets',
+        anyOf: [P.ASSETS_COST_READ],
       },
       {
         icon: 'layers-outline',

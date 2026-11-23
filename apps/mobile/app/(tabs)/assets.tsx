@@ -42,6 +42,8 @@ import { assetIcon } from '../../src/lib/asset-icon';
 import { ChipPicker } from '../../src/components/chip-picker';
 import { useSession } from '../../src/providers/session';
 import { useTheme } from '../../src/theme';
+import { BulkBar } from '../../src/components/assets/bulk-bar';
+import { bulkGates, toggleId } from '../../src/lib/bulk-assets';
 import {
   Button,
   Card,
@@ -53,6 +55,7 @@ import {
   PullRefresh,
   StatusPill,
   Text,
+  Fab,
 } from '../../src/components/ui';
 import { formatMoney } from '../../src/lib/format';
 import { MasterDetail } from '../../src/components/master-detail';
@@ -163,6 +166,10 @@ export default function AssetsScreen() {
 
   const canSeeCost = user?.permissions.includes(PERMISSIONS.ASSETS_COST_READ) ?? false;
   const mayCreate = user?.permissions.includes(PERMISSIONS.ASSETS_CREATE) ?? false;
+  // v3.27 - acting on several assets at once, as the web list does.
+  const gates = bulkGates(user?.permissions ?? []);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
 
   const [rows, setRows] = useState<AssetRow[]>([]);
   // v2.83 - on a tablet the chosen asset opens beside the list.
@@ -295,6 +302,8 @@ export default function AssetsScreen() {
 
   useEffect(() => {
     if (typeReady) void load();
+    // A new list is a new set of rows: never act on ones no longer shown.
+    setPicked([]);
   }, [load, typeReady]);
 
   const loadMore = async () => {
@@ -417,6 +426,7 @@ export default function AssetsScreen() {
         )}
         {smallButton('swap-vertical-outline', sortSummary(sort, order), openSheet)}
         {smallButton('qr-code-outline', 'Scan QR', () => router.push('/(tabs)/scan'))}
+        {gates.any && !picking ? smallButton('checkbox-outline', 'Select', () => setPicking(true)) : null}
       </View>
       {/* One tap to a type. The filter sheet has them too, but "show me the
           mice" should not take three taps and a scroll. */}
@@ -494,7 +504,7 @@ export default function AssetsScreen() {
         data={rows}
         keyExtractor={(r) => r.id}
         refreshControl={<PullRefresh refreshing={loading} onRefresh={load} />}
-        contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl * 3, flexGrow: 1 }}
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: picking ? 170 : spacing.xxl * 3, flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
         onEndReached={() => void loadMore()}
         onEndReachedThreshold={0.4}
@@ -523,7 +533,21 @@ export default function AssetsScreen() {
           const kind = [item.category?.name, item.subcategory?.name].filter(Boolean).join(' · ');
           return (
             <Card
-              onPress={() => (tablet ? setSelected(item.id) : router.push(`/asset/${item.id}`))}
+              onPress={() =>
+                picking
+                  ? setPicked((p) => toggleId(p, item.id))
+                  : tablet
+                    ? setSelected(item.id)
+                    : router.push(`/asset/${item.id}`)
+              }
+              onLongPress={
+                gates.any
+                  ? () => {
+                      setPicking(true);
+                      setPicked((p) => (p.includes(item.id) ? p : [...p, item.id]));
+                    }
+                  : undefined
+              }
               style={{
                 marginBottom: spacing.md,
                 flexDirection: 'row',
@@ -532,6 +556,14 @@ export default function AssetsScreen() {
                 ...(tablet && selected === item.id ? { borderColor: c.brand, borderWidth: 2 } : {}),
               }}
             >
+              {picking ? (
+                <Ionicons
+                  name={picked.includes(item.id) ? 'checkbox' : 'square-outline'}
+                  size={24}
+                  color={picked.includes(item.id) ? c.brand : c.muted}
+                  accessibilityLabel={picked.includes(item.id) ? 'Selected' : 'Not selected'}
+                />
+              ) : null}
               <IconBadge icon={assetIcon(item.category?.name, item.subcategory?.name, item.name)} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text variant="body" weight="700" numberOfLines={1}>
@@ -628,29 +660,23 @@ export default function AssetsScreen() {
 
       {/* Registering kit is done standing next to it, so it is one tap from the
           list rather than buried in a menu. */}
-      {mayCreate ? (
-        <Pressable
-          onPress={() => router.push('/asset/new')}
-          accessibilityLabel="Add asset"
-          style={{
-            position: 'absolute',
-            right: spacing.lg,
-            bottom: spacing.lg,
-            width: 56,
-            height: 56,
-            borderRadius: 28,
-            backgroundColor: c.brand,
-            alignItems: 'center',
-            justifyContent: 'center',
-            shadowColor: '#000',
-            shadowOpacity: 0.2,
-            shadowRadius: 8,
-            shadowOffset: { width: 0, height: 4 },
-            elevation: 5,
+      {picking ? (
+        <BulkBar
+          rows={rows}
+          selected={picked}
+          gates={gates}
+          onCancel={() => {
+            setPicking(false);
+            setPicked([]);
           }}
-        >
-          <Ionicons name="add" size={28} color={c.brandText} />
-        </Pressable>
+          onDone={() => {
+            setPicking(false);
+            setPicked([]);
+            void load();
+          }}
+        />
+      ) : mayCreate ? (
+        <Fab label="Add asset" onPress={() => router.push('/asset/new')} />
       ) : null}
 
       <Modal

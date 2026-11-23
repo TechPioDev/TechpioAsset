@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { PERMISSIONS } from '@techpioasset/domain';
 import { TONE_PALETTE_DARK, TONE_PALETTE_LIGHT, type Tone } from '@techpioasset/ui-tokens';
 import { useSession } from '../src/providers/session';
 import { useTheme } from '../src/theme';
-import { Card, Chevron, EmptyState, IconBadge, ListSkeleton, PullRefresh, StatusPill } from '../src/components/ui';
+import { Card, Chevron, EmptyState, Fab, IconBadge, ListSkeleton, PullRefresh, StatusPill } from '../src/components/ui';
 
 export interface LicenseRow {
   id: string;
@@ -48,7 +49,8 @@ export function expiryText(expiryDate: string | null): string {
 
 /** Licences with their live seat counts (licenses:read — menu-gated, API-enforced). */
 export default function LicensesScreen() {
-  const { api } = useSession();
+  const { api, user } = useSession();
+  const canCreate = user?.permissions.includes(PERMISSIONS.LICENSES_CREATE) ?? false;
   const router = useRouter();
   const { c, scheme, spacing } = useTheme();
   const palette = scheme === 'dark' ? TONE_PALETTE_DARK : TONE_PALETTE_LIGHT;
@@ -65,20 +67,27 @@ export default function LicensesScreen() {
     }
   }, [api]);
   useEffect(() => void load(), [load]);
+  // Back from registering one, the list already shows it.
+  useFocusEffect(
+    useCallback(() => {
+      void load();
+    }, [load]),
+  );
 
   return (
+    <View style={{ flex: 1, backgroundColor: c.background }}>
     <FlatList
-      style={{ flex: 1, backgroundColor: c.background }}
+      style={{ flex: 1 }}
       data={rows}
       keyExtractor={(r) => r.id}
       refreshControl={<PullRefresh refreshing={loading} onRefresh={load} />}
-      contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl, flexGrow: 1 }}
+      contentContainerStyle={{ padding: spacing.lg, paddingBottom: canCreate ? 96 : spacing.xxl, flexGrow: 1 }}
       ListEmptyComponent={
         loading ? <ListSkeleton /> : (
           <EmptyState
             icon="key-outline"
             title="No licenses yet"
-            message="Licences registered on the web appear here with their live seat counts."
+            message={canCreate ? 'Register one with the + button; it appears here with its live seat count.' : 'Licences appear here with their live seat counts.'}
           />
         )
       }
@@ -117,5 +126,7 @@ export default function LicensesScreen() {
         );
       }}
     />
+    {canCreate ? <Fab label="Register licence" onPress={() => router.push('/license/new')} /> : null}
+    </View>
   );
 }

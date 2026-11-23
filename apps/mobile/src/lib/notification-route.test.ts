@@ -82,3 +82,19 @@ describe('where a notification button takes you (v2.78)', () => {
     expect(notificationTarget(undefined, { linkPath: '/my-assets' })).toBeNull();
   });
 });
+
+describe('purchasing, budgets and laptop agents (v3.27)', () => {
+  it('opens a purchase request or order on its own phone screen', () => {
+    expect(notificationRoute('/procurement/requests/cmabc123')).toBe('/purchase-request/cmabc123');
+    expect(notificationRoute('/procurement/orders/cmpo456')).toBe('/purchase-order/cmpo456');
+  });
+
+  it('lands on the right list for the bare and named pages', () => {
+    expect(notificationRoute('/procurement')).toBe('/purchase-requests');
+    expect(notificationRoute('/procurement/requests')).toBe('/purchase-requests');
+    expect(notificationRoute('/procurement/requests/new')).toBe('/purchase-requests');
+    expect(notificationRoute('/procurement/orders')).toBe('/purchase-orders');
+    expect(notificationRoute('/budgets')).toBe('/budgets');
+    expect(notificationRoute('/discovery')).toBe('/laptop-agents');
+  });
+});

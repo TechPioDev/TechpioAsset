@@ -26,7 +26,11 @@ const ROUTES: Readonly<Record<string, readonly [string, string | null]>> = {
   people: ['/people', '/person'],
   maintenance: ['/maintenance', '/work-order'],
   inventory: ['/(tabs)/inventory', null],
-  procurement: ['/purchase-orders', '/purchase-order'],
+  // v3.27 - /procurement alone is the web's request list; orders and requests
+  // underneath it are routed by PROCUREMENT below.
+  procurement: ['/purchase-requests', null],
+  budgets: ['/budgets', null],
+  discovery: ['/laptop-agents', null],
   invoices: ['/invoices', '/invoice'],
 };
 
@@ -34,6 +38,12 @@ const ROUTES: Readonly<Record<string, readonly [string, string | null]>> = {
 const EXACT: Readonly<Record<string, string>> = {
   '/people/invitations': '/people-invitations',
   '/settings/security': '/settings/security',
+};
+
+/** v3.27 - the web nests these under /procurement; the phone has a screen for each. */
+const PROCUREMENT: Readonly<Record<string, readonly [string, string]>> = {
+  requests: ['/purchase-requests', '/purchase-request'],
+  orders: ['/purchase-orders', '/purchase-order'],
 };
 
 /** Ids look like cuids; anything with a dot or a nested segment is not one. */
@@ -51,6 +61,12 @@ export function notificationRoute(linkPath: unknown): string | null {
 
   const [collection, id, ...rest] = path.slice(1).split('/').filter(Boolean);
   if (!collection) return null;
+  if (collection === 'procurement' && id && PROCUREMENT[id]) {
+    const [list, detail] = PROCUREMENT[id];
+    const [recordId, ...more] = rest;
+    if (!recordId || more.length > 0 || !ID.test(recordId) || recordId === 'new') return list;
+    return `${detail}/${recordId}`;
+  }
 
   const route = ROUTES[collection];
   if (!route) return null;

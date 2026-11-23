@@ -150,6 +150,31 @@ function RootShell() {
           />
           <Stack.Screen name="stock" options={{ headerShown: true, title: 'Stock' }} />
           <Stack.Screen name="licenses" options={{ headerShown: true, title: 'Licenses' }} />
+          <Stack.Screen
+            name="license/new"
+            options={{ headerShown: true, title: 'Register licence' }}
+          />
+          <Stack.Screen
+            name="purchase-requests"
+            options={{ headerShown: true, title: 'Purchase requests' }}
+          />
+          <Stack.Screen
+            name="purchase-request/[id]"
+            options={{ headerShown: true, title: 'Purchase request' }}
+          />
+          <Stack.Screen
+            name="purchase-request/new"
+            options={{ headerShown: true, title: 'New purchase request' }}
+          />
+          <Stack.Screen name="budgets" options={{ headerShown: true, title: 'Budgets' }} />
+          <Stack.Screen
+            name="laptop-agents"
+            options={{ headerShown: true, title: 'Laptop agents' }}
+          />
+          <Stack.Screen
+            name="offer-compare"
+            options={{ headerShown: true, title: 'Compare offers' }}
+          />
           <Stack.Screen name="license/[id]" options={{ headerShown: true, title: 'License' }} />
           <Stack.Screen name="my-licenses" options={{ headerShown: true, title: 'My licenses' }} />
           <Stack.Screen name="invoices" options={{ headerShown: true, title: 'Invoices' }} />

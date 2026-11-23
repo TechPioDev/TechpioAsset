@@ -48,13 +48,15 @@ import {
   HOLDER_FILTER_LABELS,
   HOLDER_FILTER_LEFT,
   holderHasLeft,
+  bulkReturnOutcome,
+  returnableIds,
 } from '@techpioasset/domain';
 import type { BulkActionResult } from '@techpioasset/contracts';
 import { apiFetch, apiFetchPage } from '@/lib/api-client';
 import { downloadCsv } from '@/lib/download-csv';
 import { LeftTag } from '@/components/people/left-tag';
 import { BulkReturnDialog } from '@/components/assets/bulk-return-dialog';
-import { bulkReturnOutcome, returnableIds } from '@/lib/bulk-return';
+
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
 import { useConfirm } from '@/providers/confirm-provider';

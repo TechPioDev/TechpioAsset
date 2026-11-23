@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { formatInr, PERMISSIONS, type OfferLifecycle } from '@techpioasset/domain';
 import { OFFER_LIFECYCLE_TOKENS, TONE_PALETTE_DARK, TONE_PALETTE_LIGHT } from '@techpioasset/ui-tokens';
+import { canPick, compareBarText, compareHref, emptySelection, toggleCompare } from '../../src/lib/offer-compare';
 import { useSession } from '../../src/providers/session';
 import { useTheme } from '../../src/theme';
 import { Button, Card, Chevron, EmptyState, IconBadge, ListSkeleton, PullRefresh, StatusPill } from '../../src/components/ui';
@@ -27,6 +29,8 @@ export interface OfferRow {
   availableUntil: string;
   vendor: { id: string; name: string } | null;
   primaryImageId: string | null;
+  /** Offers are compared within one category (v3.27). */
+  categoryId: string;
 }
 
 const DAY = 86_400_000;
@@ -51,6 +55,9 @@ export default function CatalogueScreen() {
 
   const isVendor = !!user?.roles?.includes('VENDOR');
   const canManage = !!user?.permissions.includes(PERMISSIONS.VENDOR_PRODUCTS_MANAGE);
+  // Comparing is internal: a supplier never sees how a competitor scored.
+  const canCompare = !!user?.permissions.includes(PERMISSIONS.VENDOR_PRODUCTS_REVIEW) && !isVendor;
+  const [selection, setSelection] = useState(emptySelection);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -73,13 +80,16 @@ export default function CatalogueScreen() {
     );
   }, [rows, search]);
 
+  const href = compareHref(selection);
+
   return (
+    <View style={{ flex: 1, backgroundColor: c.background }}>
     <FlatList
-      style={{ flex: 1, backgroundColor: c.background }}
+      style={{ flex: 1 }}
       data={visible}
       keyExtractor={(r) => r.id}
       refreshControl={<PullRefresh refreshing={loading} onRefresh={load} />}
-      contentContainerStyle={{ padding: spacing.lg, paddingBottom: spacing.xxl, flexGrow: 1 }}
+      contentContainerStyle={{ padding: spacing.lg, paddingBottom: selection.ids.length ? 120 : spacing.xxl, flexGrow: 1 }}
       ListHeaderComponent={
         <View style={{ marginBottom: spacing.md }}>
           {canManage ? (
@@ -144,11 +154,29 @@ export default function CatalogueScreen() {
       renderItem={({ item }) => {
         const token = OFFER_LIFECYCLE_TOKENS[item.effectiveStatus];
         const tone = palette[token.tone];
+        const picked = selection.ids.includes(item.id);
+        const pickable = canPick(selection, item);
         return (
           <Card
             onPress={() => router.push(`/offer/${item.id}`)}
             style={{ marginBottom: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md }}
           >
+            {canCompare ? (
+              <Pressable
+                onPress={() => setSelection((sel) => toggleCompare(sel, item))}
+                disabled={!pickable}
+                hitSlop={8}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: picked, disabled: !pickable }}
+                accessibilityLabel={`Compare ${item.name}`}
+              >
+                <Ionicons
+                  name={picked ? 'checkbox' : 'square-outline'}
+                  size={24}
+                  color={picked ? c.brand : pickable ? c.muted : c.border}
+                />
+              </Pressable>
+            ) : null}
             <IconBadge icon="pricetag-outline" />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={{ color: c.text, fontWeight: '700', fontSize: 15 }} numberOfLines={1}>
@@ -180,5 +208,32 @@ export default function CatalogueScreen() {
         );
       }}
     />
+    {canCompare && selection.ids.length > 0 ? (
+      <View
+        style={{
+          position: 'absolute',
+          left: spacing.lg,
+          right: spacing.lg,
+          bottom: spacing.lg,
+          backgroundColor: c.surface,
+          borderColor: c.brand,
+          borderWidth: 1,
+          borderRadius: radius.md,
+          padding: spacing.md,
+          gap: spacing.sm,
+        }}
+      >
+        <Text style={{ color: c.text, fontSize: 13, fontWeight: '600' }}>{compareBarText(selection)}</Text>
+        <View style={{ flexDirection: 'row', gap: spacing.md }}>
+          <View style={{ flex: 1 }}>
+            <Button label="Clear" variant="secondary" onPress={() => setSelection(emptySelection())} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button label="Compare" icon="git-compare-outline" disabled={!href} onPress={() => href && router.push(href)} />
+          </View>
+        </View>
+      </View>
+    ) : null}
+    </View>
   );
 }

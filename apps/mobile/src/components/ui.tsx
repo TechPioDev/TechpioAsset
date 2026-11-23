@@ -287,11 +287,14 @@ export function Card({
   children,
   style,
   onPress,
+  onLongPress,
   level = 1,
 }: {
   children: ReactNode;
   style?: ViewStyle;
   onPress?: () => void;
+  /** v3.27 - press and hold, e.g. to start selecting on the Assets list. */
+  onLongPress?: () => void;
   level?: 1 | 2;
 }) {
   const { c, radius, elevation } = useTheme();
@@ -310,6 +313,14 @@ export function Card({
           tapped();
           onPress();
         }}
+        onLongPress={
+          onLongPress
+            ? () => {
+                tapped();
+                onLongPress();
+              }
+            : undefined
+        }
         style={({ pressed }) => [base, style, pressedStyle(pressed, c.pressed)]}
       >
         {children}
@@ -679,6 +690,43 @@ export function IconBadge({ icon, tint }: { icon: IconName; tint?: string }) {
 export function Chevron() {
   const { c } = useTheme();
   return <Ionicons name="chevron-forward" size={18} color={c.subtle} />;
+}
+
+/**
+ * The round "add" button in the corner of a list (v3.27). The Assets tab had
+ * its own; licences and purchase requests now need the same one.
+ */
+export function Fab({ label, onPress, icon = 'add' }: { label: string; onPress: () => void; icon?: IconName }) {
+  const { c, spacing } = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        tapped();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        position: 'absolute',
+        right: spacing.lg,
+        bottom: spacing.lg,
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        backgroundColor: c.brand,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.85 : 1,
+        shadowColor: '#000',
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 5,
+      })}
+    >
+      <Ionicons name={icon} size={28} color={c.brandText} />
+    </Pressable>
+  );
 }
 
 export type { ThemeColors, IconName, TypeRole };
