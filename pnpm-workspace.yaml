@@ -17,6 +17,28 @@ overrides:
   # denial-of-service fix in 2.5.0 (GHSA, Nov 2026). The API already uses
   # 2.5.0 directly; this makes Nest's own copy the same one.
   'multer@<2.5.0': '>=2.5.0'
+  # v3.29 security refresh (Dec 2026 audit). Each line lifts a library pulled
+  # in by something else to the first fixed release IN THE SAME MAJOR, so
+  # nothing changes shape: the parent's own range simply was not updated yet.
+  #   fast-xml-parser - Azure blob storage (uploads), XML parsing DoS
+  #   js-yaml         - Swagger (api), build tools; CPU exhaustion on hostile YAML
+  #   effect, deepmerge-ts - Prisma's config loader (pins old exact versions)
+  #   semver          - jsonwebtoken, BullMQ, build tools; ReDoS
+  #   postcss         - Next.js and Tailwind builds
+  #   unzipper, uuid  - exceljs; its stream reader (we load workbooks with
+  #                     xlsx.load, which does not use it) and id generation
+  'fast-xml-parser@>=5 <5.12.1': '^5.12.1'
+  'js-yaml@>=5 <5.4.1': '^5.4.3'
+  'js-yaml@>=4 <4.3.2': '^4.3.3'
+  'js-yaml@>=3 <3.15.2': '^3.15.3'
+  'effect@>=3 <3.22.1': '^3.22.6'
+  '@prisma/config>deepmerge-ts': '^8.0.2'
+  'semver@>=7 <7.8.6': '^7.8.6'
+  'semver@>=6 <6.3.2': '^6.3.2'
+  'semver@>=5 <5.7.3': '^5.7.3'
+  'postcss@>=8 <8.5.23': '^8.5.35'
+  'exceljs>unzipper': '^0.12.5'
+  'exceljs>uuid': '^11.1.1'
 
 # pnpm blocks dependency lifecycle scripts by default. These need them:
 # esbuild fetches its platform binary, Prisma generates its client and engines.
