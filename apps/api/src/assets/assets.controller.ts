@@ -35,6 +35,7 @@ import {
   reassignAssetSchema,
   receiveTransferSchema,
   returnAssetSchema,
+  setReturnDateSchema,
   transferAssetSchema,
   setAssetPriceSchema,
   updateAssetSchema,
@@ -47,6 +48,7 @@ import {
   type ReassignAssetInput,
   type ReceiveTransferInput,
   type ReturnAssetInput,
+  type SetReturnDateInput,
   type TransferAssetInput,
   type UpdateAssetInput,
   warrantyExtractSchema,
@@ -451,6 +453,22 @@ export class AssetsController {
     @Body(zodBody(assignAssetSchema)) body: AssignAssetInput,
   ) {
     return this.assets.assign(actor, id, body);
+  }
+
+  @Patch(':id/return-date')
+  @RequirePermissions(PERMISSIONS.ASSETS_ASSIGN)
+  @ApiOperation({
+    summary: 'Change or clear the return date of the loan that is out',
+    description:
+      'The same right as assigning: whoever may lend a device may change when it is due back. ' +
+      'null clears the date, which also stops the overdue reminders. 422 when nobody holds it.',
+  })
+  setReturnDate(
+    @CurrentUser() actor: AuthUser,
+    @Param('id') id: string,
+    @Body(zodBody(setReturnDateSchema)) body: SetReturnDateInput,
+  ) {
+    return this.assets.setReturnDate(actor, id, body);
   }
 
   @Post(':id/reassign')

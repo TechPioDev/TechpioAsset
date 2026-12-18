@@ -3,10 +3,12 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   DEFAULT_VENDOR_OFFER_POLICY,
+  PERMISSIONS,
   submitActionLabel,
   type VendorOfferPolicy,
 } from '@techpioasset/domain';
 import { apiFetch } from '@/lib/api-client';
+import { useAuth } from '@/providers/auth-provider';
 
 /**
  * Whether this tenant reviews supplier offers before buyers see them (v2.46).
@@ -21,10 +23,15 @@ import { apiFetch } from '@/lib/api-client';
  * does not come.
  */
 export function useOfferPolicy() {
+  const { can } = useAuth();
   const { data } = useQuery({
     queryKey: ['vendor-offer-policy'],
     queryFn: () => apiFetch<{ policy: VendorOfferPolicy }>('/vendor-products/meta/policy'),
     staleTime: 5 * 60_000,
+    // v3.28 - the Dashboard asked on every load, so where the catalogue is
+    // hidden (no vendor-products:read) each visit logged a FORBIDDEN. The
+    // default policy stands in, as it already did when the call failed.
+    enabled: can(PERMISSIONS.VENDOR_PRODUCTS_READ),
   });
   const policy = data?.policy ?? DEFAULT_VENDOR_OFFER_POLICY;
   return {

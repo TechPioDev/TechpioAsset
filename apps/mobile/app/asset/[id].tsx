@@ -42,6 +42,8 @@ import {
   assetHealth,
   HOLDER_LEFT_TAG,
   holderHasLeft,
+  returnDateLine,
+  returnDateProblem,
 } from '@techpioasset/domain';
 import { CONDITION_TOKENS, TONE_PALETTE_DARK, TONE_PALETTE_LIGHT } from '@techpioasset/ui-tokens';
 import { assetPills } from '../../src/asset-pills';
@@ -96,7 +98,8 @@ import { MoreActionsSheet } from '../../src/components/assets/more-actions-sheet
 import { PriceCard } from '../../src/components/assets/price-card';
 import { TransferCard, type OpenTransfer } from '../../src/components/assets/transfer-card';
 import { useTheme } from '../../src/theme';
-import { Button, Card, DetailSkeleton, Screen, SectionTitle, StatusPill } from '../../src/components/ui';
+import { Button, Card, DetailSkeleton, Field, Screen, SectionTitle, StatusPill } from '../../src/components/ui';
+import { problemMessage } from '../../src/lib/asset-admin';
 import { toast } from '../../src/components/toast';
 import { confirm } from '../../src/components/confirm';
 import { HealthStars } from '../../src/components/health-stars';
@@ -178,6 +181,8 @@ interface AssetDetail {
     assignedAt: string;
     returnedAt: string | null;
     acknowledgedAt: string | null;
+    /** v3.28 - the loan's return date; null when none was set. */
+    expectedReturnAt?: string | null;
     assignedBy?: { profile: { firstName: string; lastName: string } | null } | null;
     user: (Person & { id?: string }) | null;
     assetReturn: { conditionIn?: string | null; damageNotes: string | null } | null;
@@ -242,6 +247,11 @@ export function AssetDetailView({ id, action: actionParam }: { id: string; actio
 
   const [asset, setAsset] = useState<AssetDetail | null>(null);
   const [busy, setBusy] = useState(false);
+  // v3.28 - changing the return date of the loan that is out.
+  const [dueEditing, setDueEditing] = useState(false);
+  const [dueDraft, setDueDraft] = useState('');
+  const [dueError, setDueError] = useState<string | null>(null);
+  const [dueBusy, setDueBusy] = useState(false);
   const [tab, setTab] = useState<AssetDetailNavKey>('overview');
   const [actionsOpen, setActionsOpen] = useState(false);
 
@@ -975,6 +985,95 @@ export function AssetDetailView({ id, action: actionParam }: { id: string; actio
                       ? `Currently with ${holderName ?? 'someone'}.`
                       : 'Not assigned to anyone right now.'}
                   </Text>
+
+                  {/* v3.28 - the return date, and for whoever may lend, a way to change
+                      or remove it. A date nobody meant used to run the overdue reminder
+                      every day with no way to take it back. */}
+                  {isHeld && openAssignment ? (
+                    (() => {
+                      const due = returnDateLine(openAssignment.expectedReturnAt ?? null);
+                      const today = new Date().toISOString().slice(0, 10);
+                      const send = async (value: string | null) => {
+                        setDueBusy(true);
+                        try {
+                          await api.request(`/assets/${asset.id}/return-date`, {
+                            method: 'PATCH',
+                            body: { expectedReturnAt: value },
+                          });
+                          toast.success(value ? `Return date set to ${returnDateLine(value).text.replace('Due back ', '')}` : 'Return date removed');
+                          setDueEditing(false);
+                          await load();
+                        } catch (caught) {
+                          setDueError(problemMessage(caught, 'Could not change the return date.'));
+                        } finally {
+                          setDueBusy(false);
+                        }
+                      };
+                      return (
+                        <View style={{ marginBottom: spacing.md }}>
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <Ionicons name="calendar-outline" size={14} color={due.overdue ? c.warning : c.muted} />
+                            <Text style={{ color: due.overdue ? c.warning : c.muted, fontSize: 13, flexShrink: 1 }}>{due.text}</Text>
+                            {mayAssign && !dueEditing ? (
+                              <Pressable
+                                accessibilityRole="button"
+                                accessibilityLabel="Change return date"
+                                hitSlop={10}
+                                onPress={() => {
+                                  setDueDraft(openAssignment.expectedReturnAt ? openAssignment.expectedReturnAt.slice(0, 10) : '');
+                                  setDueError(null);
+                                  setDueEditing(true);
+                                }}
+                              >
+                                <Text style={{ color: c.brand, fontSize: 13, fontWeight: '700' }}>Change</Text>
+                              </Pressable>
+                            ) : null}
+                          </View>
+                          {dueEditing ? (
+                            <View style={{ marginTop: spacing.md }}>
+                              <Field
+                                label="Due back on (YYYY-MM-DD)"
+                                placeholder={today}
+                                keyboardType="numbers-and-punctuation"
+                                maxLength={10}
+                                value={dueDraft}
+                                onChangeText={setDueDraft}
+                              />
+                              <Text style={{ color: c.subtle, fontSize: 12, marginBottom: spacing.sm, lineHeight: 17 }}>
+                                If {holderName ?? 'they'} keeps it, remove the date: the overdue reminders stop.
+                              </Text>
+                              {dueError ? (
+                                <Text accessibilityRole="alert" style={{ color: c.danger, fontSize: 13, marginBottom: spacing.sm }}>
+                                  {dueError}
+                                </Text>
+                              ) : null}
+                              <Button
+                                label="Save date"
+                                icon="checkmark-outline"
+                                loading={dueBusy}
+                                onPress={() => {
+                                  const problem = returnDateProblem(dueDraft.trim(), today);
+                                  setDueError(problem);
+                                  if (!problem) void send(dueDraft.trim());
+                                }}
+                                style={{ marginBottom: spacing.sm }}
+                              />
+                              {openAssignment.expectedReturnAt ? (
+                                <Button
+                                  label="Remove return date"
+                                  variant="secondary"
+                                  disabled={dueBusy}
+                                  onPress={() => void send(null)}
+                                  style={{ marginBottom: spacing.sm }}
+                                />
+                              ) : null}
+                              <Button label="Cancel" variant="ghost" disabled={dueBusy} onPress={() => setDueEditing(false)} />
+                            </View>
+                          ) : null}
+                        </View>
+                      );
+                    })()
+                  ) : null}
 
                   {openAssignment && isMine ? (
                     // v2.80 - the holder reports a fault on THIS item, already chosen.

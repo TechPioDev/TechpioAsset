@@ -178,6 +178,8 @@ interface AssetDetail {
     id: string;
     assignedAt: string;
     returnedAt: string | null;
+    /** v3.28 - the loan's return date; null when none was set. */
+    expectedReturnAt?: string | null;
     assignedBy: { profile: { firstName: string; lastName: string } | null } | null;
     user: { email: string; profile: { firstName: string; lastName: string } | null } | null;
     assetReturn: { conditionIn: AssetCondition; damageNotes: string | null } | null;
@@ -1368,6 +1370,7 @@ function OverviewTab({
               status={data.status}
               holderName={holderName}
               holderId={holder?.id ?? null}
+              expectedReturnAt={data.assignments.find((a) => !a.returnedAt)?.expectedReturnAt ?? null}
               ask={custodyAsk}
             />
           </div>

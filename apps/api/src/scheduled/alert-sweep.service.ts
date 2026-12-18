@@ -8,6 +8,8 @@ import {
   seatsAvailable,
   PUSH_CATEGORY,
   AGENT_DEVICE_TYPES,
+  daysOverdue,
+  overdueReminderWindow,
   ASSET_STATUSES_BLOCKING_OFFBOARDING,
   localWeekStart,
   type AssetStatus as DomainAssetStatus,
@@ -949,11 +951,15 @@ export class AlertSweepService implements OnModuleInit {
 
     let raised = 0;
     for (const assignment of overdue) {
-      if (await this.alreadyAlertedToday(assignment.asset.id, 'RETURN_OVERDUE', now)) continue;
-
-      const days = Math.floor(
-        (now.getTime() - (assignment.expectedReturnAt as Date).getTime()) / 86_400_000,
-      );
+      const days = daysOverdue(assignment.expectedReturnAt as Date, now);
+      // v3.28 - daily for the first week, then weekly. A loan 195 days late
+      // had sent 195 identical reminders to the same person.
+      const window = overdueReminderWindow(days);
+      const recently =
+        window === 'today'
+          ? await this.alreadyAlertedToday(assignment.asset.id, 'RETURN_OVERDUE', now)
+          : await this.remindedWithin(assignment.asset.id, 'RETURN_OVERDUE', window, now);
+      if (recently) continue;
       // The holder and the issuer, deduplicated: self-issued kit would
       // otherwise notify the same person twice about one device.
       const recipients = new Set(
@@ -1084,7 +1090,11 @@ export class AlertSweepService implements OnModuleInit {
   /** Was this exact thing already chased inside the window? */
   private async remindedWithin(
     entityId: string,
-    type: 'RECEIPT_CONFIRMATION' | 'VENDOR_PRODUCT_EXPIRING' | 'VENDOR_PRODUCT_OUT_OF_STOCK',
+    type:
+      | 'RECEIPT_CONFIRMATION'
+      | 'VENDOR_PRODUCT_EXPIRING'
+      | 'VENDOR_PRODUCT_OUT_OF_STOCK'
+      | 'RETURN_OVERDUE',
     days: number,
     now: Date,
   ): Promise<boolean> {

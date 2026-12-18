@@ -17,6 +17,21 @@ export interface ReleaseNotes {
 
 export const WHATS_NEW: readonly ReleaseNotes[] = [
   {
+    version: '0.3.49',
+    items: [
+      {
+        icon: 'calendar-outline',
+        title: 'Change or remove a return date',
+        body: 'An asset that is out shows when it is due back. Tap Change on its Custody card to move the date, or remove it if the person keeps the item.',
+      },
+      {
+        icon: 'notifications-off-outline',
+        title: 'Fewer overdue reminders',
+        body: 'A late return is still reminded every day for the first week, then once a week instead of every day.',
+      },
+    ],
+  },
+  {
     version: '0.3.48',
     items: [
       {

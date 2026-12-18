@@ -209,6 +209,29 @@ export const assignAssetSchema = z.object({
 });
 export type AssignAssetInput = z.infer<typeof assignAssetSchema>;
 
+/**
+ * v3.28 - change or clear the return date of a loan that is already out. It
+ * could only be set at hand-over, so a date nobody meant (a phone "due back" a
+ * year after purchase) could never be taken back, and the overdue reminder ran
+ * every day for months. null clears it: the asset is kept, not lent.
+ */
+export const setReturnDateSchema = z
+  .object({
+    expectedReturnAt: z.coerce
+      .date()
+      .nullable()
+      .refine(
+        (d) =>
+          d === null || d.getTime() >= new Date(new Date().toISOString().slice(0, 10)).getTime(),
+        {
+          message:
+            'Choose today or a later date. A date in the past only starts the overdue reminders.',
+        },
+      ),
+  })
+  .strict();
+export type SetReturnDateInput = z.infer<typeof setReturnDateSchema>;
+
 export const returnAssetSchema = z.object({
   conditionIn: assetConditionEnum,
   missingAccessories: z.string().trim().max(1000).optional().nullable(),

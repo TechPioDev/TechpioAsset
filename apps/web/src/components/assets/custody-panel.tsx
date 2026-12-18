@@ -2,8 +2,15 @@
 
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeftRight, UserCheck, UserMinus, UserPlus } from 'lucide-react';
-import { PERMISSIONS, custodyOptions, type AssetCondition, type AssetStatus } from '@techpioasset/domain';
+import { ArrowLeftRight, CalendarClock, UserCheck, UserMinus, UserPlus } from 'lucide-react';
+import {
+  PERMISSIONS,
+  custodyOptions,
+  returnDateLine,
+  returnDateProblem,
+  type AssetCondition,
+  type AssetStatus,
+} from '@techpioasset/domain';
 import { apiFetch, apiFetchPage, ApiError } from '@/lib/api-client';
 import { useAuth } from '@/providers/auth-provider';
 import { useToast } from '@/providers/toast-provider';
@@ -50,12 +57,15 @@ export function CustodyPanel({
   status,
   holderName,
   holderId,
+  expectedReturnAt: dueAt = null,
   ask,
 }: {
   assetId: string;
   status: AssetStatus;
   holderName: string | null;
   holderId: string | null;
+  /** v3.28 - the open loan's return date, shown and editable while it is out. */
+  expectedReturnAt?: string | null;
   /**
    * v2.71 - the phone's bottom action bar asking for one of the forms. A new
    * `nonce` is a new request, so pressing the same button twice opens the
@@ -70,7 +80,7 @@ export function CustodyPanel({
 
   const canAssign = can(PERMISSIONS.ASSETS_ASSIGN);
   const canReturn = can(PERMISSIONS.ASSETS_RETURN);
-  const [mode, setMode] = useState<'assign' | 'reassign' | 'return' | null>(null);
+  const [mode, setMode] = useState<'assign' | 'reassign' | 'return' | 'due' | null>(null);
   const askedMode = ask?.mode;
   const askedNonce = ask?.nonce;
   useEffect(() => {
@@ -174,8 +184,30 @@ export function CustodyPanel({
     onError: (e) => fail(e, 'Could not record the return'),
   });
 
+  // v3.28 - change or clear the return date of the loan that is out. The same
+  // right as assigning: whoever may lend a device may say when it is due back.
+  const [dueDraft, setDueDraft] = useState('');
+  const [dueError, setDueError] = useState<string | null>(null);
+  const setDue = useMutation({
+    mutationFn: (value: string | null) =>
+      apiFetch(`/assets/${assetId}/return-date`, {
+        method: 'PATCH',
+        body: { expectedReturnAt: value },
+      }),
+    onSuccess: (_d, value) =>
+      done(value ? `Return date set to ${returnDateLine(value).text.replace('Due back ', '')}` : 'Return date removed'),
+    onError: (e) => fail(e, 'Could not change the return date'),
+  });
+  const today = new Date().toISOString().slice(0, 10);
+  const saveDue = () => {
+    const problem = returnDateProblem(dueDraft, today);
+    setDueError(problem);
+    if (!problem) setDue.mutate(dueDraft);
+  };
+
   const isHeld = Boolean(holderId);
-  const busy = assign.isPending || reassign.isPending || returnAsset.isPending;
+  const busy = assign.isPending || reassign.isPending || returnAsset.isPending || setDue.isPending;
+  const due = returnDateLine(dueAt);
 
   // Nothing to offer: no permission, or the asset is in a state where custody
   // cannot move (under repair, disposed…). Saying nothing beats a dead button.
@@ -193,6 +225,72 @@ export function CustodyPanel({
           ? `Currently with ${holderName ?? 'someone'}.`
           : 'Not assigned to anyone right now.'}
       </p>
+      {isHeld ? (
+        <p
+          className="mt-1 flex flex-wrap items-center gap-x-2 text-xs"
+          style={due.overdue ? { color: 'var(--tone-warning-fg)' } : { color: 'var(--color-content-subtle)' }}
+        >
+          <CalendarClock aria-hidden="true" className="size-3.5" />
+          <span>{due.text}</span>
+          {canAssign && mode === null ? (
+            <button
+              type="button"
+              className="font-semibold text-[var(--color-brand)] hover:underline"
+              onClick={() => {
+                setDueDraft(dueAt ? dueAt.slice(0, 10) : '');
+                setDueError(null);
+                setMode('due');
+              }}
+            >
+              Change
+            </button>
+          ) : null}
+        </p>
+      ) : null}
+
+      {mode === 'due' ? (
+        <form
+          className="mt-4 grid gap-3"
+          // Our message says why a past date is refused; the browser's bubble does not.
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveDue();
+          }}
+        >
+          <label className="grid gap-1 text-xs text-[var(--color-content-subtle)]">
+            Due back on
+            <Input
+              type="date"
+              min={today}
+              value={dueDraft}
+              onChange={(e) => setDueDraft(e.target.value)}
+              aria-invalid={dueError ? true : undefined}
+            />
+          </label>
+          {dueError ? (
+            <p role="alert" className="text-xs" style={{ color: 'var(--tone-critical-fg)' }}>
+              {dueError}
+            </p>
+          ) : null}
+          <p className="text-xs text-[var(--color-content-subtle)]">
+            If {holderName ?? 'they'} keeps it, remove the date: the overdue reminders stop.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" loading={setDue.isPending} disabled={!dueDraft}>
+              Save date
+            </Button>
+            {dueAt ? (
+              <Button type="button" size="sm" variant="secondary" disabled={setDue.isPending} onClick={() => setDue.mutate(null)}>
+                Remove return date
+              </Button>
+            ) : null}
+            <Button type="button" size="sm" variant="ghost" onClick={reset} disabled={setDue.isPending}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      ) : null}
 
       {mode === null ? (
         <div className="mt-3 flex flex-wrap gap-2">

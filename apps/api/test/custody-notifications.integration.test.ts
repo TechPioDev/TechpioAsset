@@ -269,6 +269,76 @@ describe('RETURN_OVERDUE sweep', () => {
     expect(await notificationsFor(s.employee.user.id, 'RETURN_OVERDUE', asset.id)).toHaveLength(1);
   });
 
+  it('drops to weekly once a loan is a week late (v3.28)', async () => {
+    const asset = await freshAsset(uniq());
+    await api(app)
+      .post(`/api/v1/assets/${asset.id}/assign`)
+      .set(auth(s.itAdmin))
+      .send({
+        userId: s.employee.user.id,
+        conditionOut: 'GOOD',
+        expectedReturnAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+      });
+    // First pass: nothing sent before, so it goes out.
+    await sweeps.runReturnOverdueSweep();
+    expect(await notificationsFor(s.employee.user.id, 'RETURN_OVERDUE', asset.id)).toHaveLength(1);
+
+    // Pretend that reminder went out three days ago: still inside the week.
+    await prisma.client.notification.updateMany({
+      where: { entityId: asset.id, type: 'RETURN_OVERDUE' },
+      data: { createdAt: new Date(Date.now() - 3 * 86_400_000) },
+    });
+    await sweeps.runReturnOverdueSweep();
+    expect(await notificationsFor(s.employee.user.id, 'RETURN_OVERDUE', asset.id)).toHaveLength(1);
+
+    // And eight days ago: a new week, so one more.
+    await prisma.client.notification.updateMany({
+      where: { entityId: asset.id, type: 'RETURN_OVERDUE' },
+      data: { createdAt: new Date(Date.now() - 8 * 86_400_000) },
+    });
+    await sweeps.runReturnOverdueSweep();
+    expect(await notificationsFor(s.employee.user.id, 'RETURN_OVERDUE', asset.id)).toHaveLength(2);
+  });
+
+  it('still chases daily in the first week', async () => {
+    const asset = await freshAsset(uniq());
+    await api(app)
+      .post(`/api/v1/assets/${asset.id}/assign`)
+      .set(auth(s.itAdmin))
+      .send({
+        userId: s.employee.user.id,
+        conditionOut: 'GOOD',
+        expectedReturnAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+      });
+    await sweeps.runReturnOverdueSweep();
+    // Yesterday's reminder does not hold back today's while the loan is fresh.
+    await prisma.client.notification.updateMany({
+      where: { entityId: asset.id, type: 'RETURN_OVERDUE' },
+      data: { createdAt: new Date(Date.now() - 26 * 3_600_000) },
+    });
+    await sweeps.runReturnOverdueSweep();
+    expect(await notificationsFor(s.employee.user.id, 'RETURN_OVERDUE', asset.id)).toHaveLength(2);
+  });
+
+  it('stops once the return date is cleared (v3.28)', async () => {
+    const asset = await freshAsset(uniq());
+    await api(app)
+      .post(`/api/v1/assets/${asset.id}/assign`)
+      .set(auth(s.itAdmin))
+      .send({
+        userId: s.employee.user.id,
+        conditionOut: 'GOOD',
+        expectedReturnAt: new Date(Date.now() - 40 * 86_400_000).toISOString(),
+      });
+    const cleared = await api(app)
+      .patch(`/api/v1/assets/${asset.id}/return-date`)
+      .set(auth(s.itAdmin))
+      .send({ expectedReturnAt: null });
+    expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
+    await sweeps.runReturnOverdueSweep();
+    expect(await notificationsFor(s.employee.user.id, 'RETURN_OVERDUE', asset.id)).toHaveLength(0);
+  });
+
   it('ignores a loan that is not due yet, and one already returned', async () => {
     const future = await freshAsset(uniq());
     await api(app)

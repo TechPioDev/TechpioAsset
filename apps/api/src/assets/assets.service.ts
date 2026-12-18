@@ -10,6 +10,7 @@ import type {
   ReassignAssetInput,
   BulkReturnAssetsInput,
   ReturnAssetInput,
+  SetReturnDateInput,
   DisposeAssetInput,
   ReceiveTransferInput,
   TransferAssetInput,
@@ -1734,6 +1735,52 @@ export class AssetsService {
         ['Asset tag', asset.assetTag],
         ['Returned', new Date().toISOString().slice(0, 10)],
       ],
+    });
+
+    return this.findOne(actor, id);
+  }
+
+  /**
+   * Change or clear the return date of the loan that is out (v3.28).
+   *
+   * The date could only be set at hand-over. One typed by mistake - a phone
+   * "due back" a year after its purchase date - could never be taken back
+   * short of returning and re-issuing the device, and the overdue sweep sent
+   * its reminder every day meanwhile. The open assignment and the asset's
+   * copy move together, and the change is audited like any custody edit.
+   */
+  async setReturnDate(actor: AuthUser, id: string, input: SetReturnDateInput) {
+    const asset = await this.loadForWrite(actor, id);
+    const open = await this.openAssignmentFor(actor, asset);
+    if (!open) {
+      throw new AppError('VALIDATION_FAILED', 'Nobody holds this asset, so it has no return date', {
+        detail:
+          'Nobody holds this asset, so it has no return date. Assign it first; the return date belongs to the loan.',
+      });
+    }
+    const next = input.expectedReturnAt;
+    const previous = open.expectedReturnAt;
+    if ((previous?.getTime() ?? null) === (next?.getTime() ?? null)) return this.findOne(actor, id);
+
+    await this.prisma.client.$transaction(async (tx) => {
+      await tx.assetAssignment.update({
+        where: { id: open.id },
+        data: { expectedReturnAt: next, updatedById: actor.id },
+      });
+      await tx.asset.update({
+        where: { id },
+        data: { expectedReturnDate: next, updatedById: actor.id, version: { increment: 1 } },
+      });
+    });
+
+    await this.audit.record({
+      companyId: actor.companyId,
+      actorId: actor.id,
+      action: AuditAction.ASSET_UPDATED,
+      entityType: 'Asset',
+      entityId: id,
+      previousValues: { expectedReturnAt: previous?.toISOString() ?? null, assignmentId: open.id },
+      newValues: { expectedReturnAt: next?.toISOString() ?? null, assignmentId: open.id },
     });
 
     return this.findOne(actor, id);
