@@ -173,7 +173,8 @@ export default function EditAssetScreen() {
       toast.say('Asset updated');
       router.back();
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
+      if (e instanceof ApiError && e.problem?.code === 'CONCURRENT_MODIFICATION') {
+        // Only a real lock clash; other 409s carry their own reason below.
         // Pull the latest copy; edits are kept and the lock re-armed, so
         // "save again" genuinely works.
         try {

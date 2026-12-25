@@ -192,16 +192,20 @@ function EditAssetForm({
         for (const [path, message] of Object.entries(caught.fieldErrors)) {
           form.setError(path as keyof EditValues, { message });
         }
-        if (caught.problem.status === 409) {
+        // Only a real lock clash is "changed since the form loaded". Other
+        // 409s (a refused status change, a duplicate tag) carry their own
+        // reason - showing the clash text for them sent people round in
+        // circles re-saving a change the rules would never accept.
+        const clash = caught.code === 'CONCURRENT_MODIFICATION';
+        if (clash) {
           // Pull the latest copy; the version-keyed reset keeps the user's
           // edits and re-arms the lock, so "save again" genuinely works.
           void queryClient.invalidateQueries({ queryKey: ['asset', id] });
         }
         form.setError('root', {
-          message:
-            caught.problem.status === 409
-              ? 'This asset changed since the form loaded. Its latest values have been brought in - your edits are kept. Review and save again.'
-              : (caught.problem.detail ?? caught.problem.title),
+          message: clash
+            ? 'This asset changed since the form loaded. Its latest values have been brought in - your edits are kept. Review and save again.'
+            : (caught.problem.detail ?? caught.problem.title),
         });
       } else {
         form.setError('root', { message: 'Could not save the asset.' });
