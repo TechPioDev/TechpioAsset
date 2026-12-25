@@ -89,3 +89,15 @@ describe('an asset that has left service', () => {
     }
   });
 });
+
+describe('returning a held asset from repair (v3.30)', () => {
+  it('lets Under repair and Damaged reach Returned, so Return and Reassign work', () => {
+    expect(assetStatusMachine.transitions.UNDER_REPAIR).toContain('RETURNED');
+    expect(assetStatusMachine.transitions.DAMAGED).toContain('RETURNED');
+  });
+
+  it('still never offers Returned in the edit form - it stays the Return action', () => {
+    expect(manualStatusOptions('UNDER_REPAIR')).not.toContain('RETURNED');
+    expect(manualStatusOptions('DAMAGED')).not.toContain('RETURNED');
+  });
+});

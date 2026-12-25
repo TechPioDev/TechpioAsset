@@ -60,8 +60,13 @@ export const assetStatusMachine: StateMachine<AssetStatus> = {
       'DONATED',
     ],
     IN_TRANSIT: ['RECEIVED', 'AVAILABLE', 'ASSIGNED', 'IN_STORAGE', 'LOST'],
-    UNDER_REPAIR: ['AVAILABLE', 'IN_STORAGE', 'ASSIGNED', 'DAMAGED', 'RETIRED', 'DISPOSED'],
-    DAMAGED: ['UNDER_REPAIR', 'AVAILABLE', 'IN_STORAGE', 'RETIRED', 'DISPOSED', 'DONATED'],
+    // v3.30 - RETURNED from UNDER_REPAIR and DAMAGED. A held laptop can be
+    // under repair or damaged (those happen to a unit somebody has), and the
+    // custody rule then refuses Available until it is returned - but Return
+    // and Reassign both pass through RETURNED, which these two could not
+    // reach. A laptop back from repair was stuck with every way out refused.
+    UNDER_REPAIR: ['AVAILABLE', 'IN_STORAGE', 'ASSIGNED', 'RETURNED', 'DAMAGED', 'RETIRED', 'DISPOSED'],
+    DAMAGED: ['UNDER_REPAIR', 'AVAILABLE', 'IN_STORAGE', 'RETURNED', 'RETIRED', 'DISPOSED', 'DONATED'],
     // Recoverable: a found or recovered asset returns to circulation, but the
     // history rows recording the loss are never rewritten (spec section 12).
     LOST: ['AVAILABLE', 'IN_STORAGE', 'RETIRED', 'DISPOSED'],
